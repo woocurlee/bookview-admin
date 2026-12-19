@@ -6,8 +6,17 @@ import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.mongodb.repository.MongoRepository
 import org.springframework.data.mongodb.repository.Query
+import org.springframework.data.mongodb.repository.Update
 
 interface ReviewRepository : MongoRepository<Review, String> {
+    @Query("{ '_id': ?0, 'status': ?1 }")
+    @Update("{ '\$set': { 'status': ?2 } }")
+    fun changeStatus(
+        id: String,
+        previous: Status,
+        next: Status,
+    ): Long
+
     // bookTitle 또는 bookAuthor 부분일치 (대소문자 무시)
     @Query(
         "{ '\$or': [ { 'bookTitle': { '\$regex': ?0, '\$options': 'i' } }, { 'bookAuthor': { '\$regex': ?0, '\$options': 'i' } } ] }",
