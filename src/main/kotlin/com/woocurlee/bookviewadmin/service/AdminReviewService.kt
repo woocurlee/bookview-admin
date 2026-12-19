@@ -79,23 +79,19 @@ class AdminReviewService(
         reason: String?,
     ): Review {
         val review = reviewRepository.findById(id).orElseThrow { NoSuchElementException("review not found: $id") }
-        return if (review.status == Status.ACTIVE) {
-            require(!reason.isNullOrBlank()) { "차단 사유는 필수입니다." }
-            blockLogRepository.save(
-                BlockLog(
-                    targetType = TargetType.REVIEW,
-                    targetId = id,
-                    action = BlockAction.BLOCK,
-                    reason = reason.trim(),
-                ),
-            )
-            reviewRepository.save(review.copy(status = Status.BLOCK))
-        } else {
-            blockLogRepository.save(
-                BlockLog(targetType = TargetType.REVIEW, targetId = id, action = BlockAction.UNBLOCK),
-            )
-            reviewRepository.save(review.copy(status = Status.ACTIVE))
-        }
+        val blocking = review.status == Status.ACTIVE
+        if (blocking) require(!reason.isNullOrBlank()) { "차단 사유는 필수입니다." }
+        val next = if (blocking) Status.BLOCK else Status.ACTIVE
+        check(reviewRepository.changeStatus(id, review.status, next) == 1L) { "리뷰 상태가 변경되었습니다." }
+        blockLogRepository.save(
+            BlockLog(
+                targetType = TargetType.REVIEW,
+                targetId = id,
+                action = if (blocking) BlockAction.BLOCK else BlockAction.UNBLOCK,
+                reason = if (blocking) reason?.trim() else null,
+            ),
+        )
+        return review.copy(status = next)
     }
 
     private fun nicknamesOf(userIds: List<String>): Map<String, String> =
