@@ -1,3 +1,3 @@
 # Codex Entry Point
 
-Read and follow `CLAUDE.md` before working in this repository.
+Read and follow `AI-INSTRUCTIONS.md` before working in this repository.
