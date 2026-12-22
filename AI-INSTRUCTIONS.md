@@ -1,39 +1,28 @@
-# bookview-admin AI Instructions
+# Service AI Instructions
 
-이 지침은 사용하는 AI 클라이언트와 관계없이 이 저장소의 모든 작업에 적용된다. `CLAUDE.md`와 `AGENTS.md`는 이 파일을 읽게 하는 진입 파일이다.
+These instructions apply regardless of the AI client used for this service repository.
 
-## 공통 개발 규칙
+## Shared conventions
 
-- 이 저장소에서 개발할 때 `personal-development` 스킬을 읽고 따른다.
-- Kotlin Spring Boot 서비스이므로 `spring-development` 스킬도 읽고 따른다.
-- 이 문서의 저장소 고유 기술 규칙이 스킬의 일반 기본값보다 우선한다.
-- 커밋, push, PR 생성, 머지, 배포, 운영 데이터 변경은 각각 사용자의 명시적 요청이 있어야 한다. 예외로 second-brain 서비스 문서는 `personal-development` 스킬이 정한 범위에서 별도 요청 없이 PR까지 올릴 수 있다.
-- 파일을 바꾸기 전에 아래 second-brain 문서를 읽고, 작업 후에는 `personal-development` 스킬에 따라 최신으로 유지한다.
+- Read and follow the `personal-development` skill for development work in this repository.
+- This is a Kotlin Spring Boot service, so also read and follow the `spring-development` skill.
+- Repository-specific technical rules below take precedence over generic technical defaults.
+- Commit, push, PR creation, merge, deployment, and production mutations each require an explicit user request. Exception: second-brain service documents may be updated up to a PR without a separate request, within the scope the `personal-development` skill defines.
+- Before changing files, read the second-brain service document named below. After the work, keep it current as the `personal-development` skill describes.
 
-## 서비스 정보
+## Service context
 
-- Jira 프로젝트: BKVW
-- 관련 second-brain 문서: second-brain `services/bookview-admin/README.md`
+- Purpose: bookview의 운영자용 콘텐츠 관리 도구. 사용자, 리뷰, 댓글을 조회하고 차단·해제하며 서비스 사용 현황을 보여 준다.
+- Primary stack: Spring Boot 4.0 + Kotlin 어드민 앱. Thymeleaf 템플릿 + Tailwind CSS. bookview 본 서비스의 MongoDB를 읽기/쓰기 공유.
+- Related Jira project: BKVW
+- Related second-brain service document (required): second-brain `services/bookview-admin/README.md`
 
-## 빌드 및 개발 명령어
+## Architecture
 
-```bash
-./gradlew build          # 빌드 + 테스트 + ktlint 검사
-./gradlew bootRun        # 개발 서버 실행 (포트 8090, 아래 환경변수 필요)
-./gradlew test           # 전체 테스트 실행
-./gradlew ktlintCheck    # 린트 검사만 실행
-./gradlew ktlintFormat   # 린트 자동 수정
-```
-
-**필수 환경변수**: `MONGO_URI`, `BOOKVIEW_BASE_URL`
-
-**사전 요구사항**: Java 21, MongoDB `localhost:27017` 실행 중 (데이터베이스: `bookview`, bookview 본 서비스와 공유)
-
-**포트**: 8090 (bookview 본 서비스는 8088)
-
-## 아키텍처
-
-Spring Boot 4.0 + Kotlin 어드민 앱. Thymeleaf 템플릿 + Tailwind CSS. bookview 본 서비스의 MongoDB를 읽기/쓰기 공유.
+- Package or module structure: 단일 Gradle 모듈. `com.woocurlee.bookviewadmin` 하위에 `config`, `controller`, `domain`, `repository`, `service` 패키지
+- Important boundaries: 컨트롤러는 Repository를 직접 주입받지 않는다. 세부 규칙은 아래 Repository-specific rules 참고.
+- Data ownership: bookview 본 서비스의 `users`, `reviews`, `comments` 컬렉션을 직접 읽고 쓴다. `block_logs` 컬렉션은 어드민이 쓰고 본 서비스가 읽는다.
+- External dependencies: MongoDB(bookview와 공유). 본 서비스 API는 호출하지 않는다.
 
 ### 접근 제어
 
@@ -55,7 +44,6 @@ bookview 본 서비스의 MongoDB 컬렉션(`users`, `reviews`, `comments`)을 �
 
 - `ViewController`: Thymeleaf 페이지 렌더링. 목록 조회는 페이지네이션(`PageRequest`) 사용.
 - `AdminApiController` (`/api/**`): 상태 토글 등 REST API. `StatusResponse` 반환.
-- **컨트롤러는 Repository를 직접 주입받지 않는다.** 반드시 Service 레이어를 통해 데이터에 접근한다.
 
 ### 화면 구성
 
@@ -75,12 +63,28 @@ bookview 본 서비스의 MongoDB 컬렉션(`users`, `reviews`, `comments`)을 �
 - `bookview.base-url` 프로퍼티로 본 서비스 URL 지정 (리뷰 원문 링크에 사용)
 - 어드민은 본 서비스 API를 호출하지 않고 MongoDB를 직접 공유
 
-## 작업 규칙
+## Commands
+
+- Build: `./gradlew build` (빌드 + 테스트 + ktlint 검사)
+- Test: `./gradlew test` (전체 테스트 실행)
+- Lint or format check: `./gradlew ktlintCheck` (린트 검사만 실행), `./gradlew ktlintFormat` (린트 자동 수정)
+- Local run: `./gradlew bootRun` (개발 서버 실행, 포트 8090, 아래 환경변수 필요)
+
+**필수 환경변수**: `MONGO_URI`, `BOOKVIEW_BASE_URL`
+
+**사전 요구사항**: Java 21, MongoDB `localhost:27017` 실행 중 (데이터베이스: `bookview`, bookview 본 서비스와 공유)
+
+**포트**: 8090 (bookview 본 서비스는 8088)
+
+## Repository-specific rules
+
+### 작업 규칙
 
 - **컬렉션 스키마 변경 금지**: 도메인 모델(User, Review, Comment 등) 필드 추가/삭제/수정은 반드시 먼저 물어보고 진행한다. bookview 본 서비스와 DB를 공유하기 때문에 스키마 변경은 양쪽 모두에 영향을 준다.
 - **컨트롤러에는 비즈니스 로직을 넣지 않는다.** 컨트롤러는 요청을 받아 서비스를 호출하고 결과를 뷰에 전달하는 역할만 한다. 조건 분기·계산·도메인 규칙 등 모든 비즈니스 로직은 Service 레이어에 위치해야 한다.
+- **컨트롤러는 Repository를 직접 주입받지 않는다.** 반드시 Service 레이어를 통해 데이터에 접근한다.
 
-## 컨벤션
+### 컨벤션
 
 - **커밋 메시지**: Gitmoji + Jira 티켓: `:sparkles: BKVW-8 : 설명`
 - **브랜치 네이밍**: `feature/BKVW-{번호}`
